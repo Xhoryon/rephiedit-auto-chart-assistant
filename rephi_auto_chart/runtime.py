@@ -154,14 +154,17 @@ def bundled_resource_path(relative_path: str | Path) -> Path | None:
 
 
 def find_ffmpeg() -> Path | None:
-    for relative in (
-        "assets/windows/ffmpeg.exe",
-        "ffmpeg.exe",
-        "tools/ffmpeg/ffmpeg.exe",
-    ):
-        bundled = bundled_resource_path(relative)
-        if bundled and bundled.exists():
-            return bundled.resolve()
+    # A source checkout also contains the Windows release binary.
+    # Do not let it shadow native FFmpeg on macOS or Linux.
+    if sys.platform == "win32":
+        for relative in (
+            "assets/windows/ffmpeg.exe",
+            "ffmpeg.exe",
+            "tools/ffmpeg/ffmpeg.exe",
+        ):
+            bundled = bundled_resource_path(relative)
+            if bundled and bundled.exists():
+                return bundled.resolve()
     path_value = shutil.which("ffmpeg")
     return Path(path_value).resolve() if path_value else None
 
