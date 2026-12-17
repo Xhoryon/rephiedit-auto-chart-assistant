@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import audioop
 import math
 import os
+import struct
 import subprocess
 import tempfile
 import wave
@@ -107,14 +107,32 @@ def _read_wav(path: Path) -> tuple[list[float], int]:
         channels = wav.getnchannels()
         sample_width = wav.getsampwidth()
         sample_rate = wav.getframerate()
+        if channels not in (1, 2):
+            raise ValueError(f"WAV audio must be mono or stereo; got {channels} channels.")
         frames = wav.readframes(wav.getnframes())
-    if channels > 1:
-        frames = audioop.tomono(frames, sample_width, 0.5, 0.5)
-    if sample_width != 2:
-        frames = audioop.lin2lin(frames, sample_width, 2)
-        sample_width = 2
-    count = len(frames) // sample_width
-    samples = [int.from_bytes(frames[i * 2 : i * 2 + 2], "little", signed=True) / 32768.0 for i in range(count)]
+
+    frame_width = channels * sample_width
+    frames = frames[:len(frames) - len(frames) % frame_width]
+    if sample_width == 2:
+        if channels == 1:
+            return [sample / 32768.0 for (sample,) in struct.iter_unpack("<h", frames)], sample_rate
+        return [((left + right) // 2) / 32768.0
+                for left, right in struct.iter_unpack("<hh", frames)], sample_rate
+
+    def read_sample(offset: int) -> int:
+        if sample_width == 1:
+            return frames[offset] - 128  # WAV stores 8-bit PCM as unsigned.
+        return int.from_bytes(frames[offset:offset + sample_width], "little", signed=True)
+
+    shift = 8 * (sample_width - 2)
+    samples = []
+    for offset in range(0, len(frames), frame_width):
+        sample = read_sample(offset)
+        if channels == 2:
+            sample = (sample + read_sample(offset + sample_width)) // 2
+        # Match the old signed PCM path: quantize to 16 bits after downmixing.
+        sample = sample >> shift if shift >= 0 else sample << -shift
+        samples.append(sample / 32768.0)
     return samples, sample_rate
 
 
