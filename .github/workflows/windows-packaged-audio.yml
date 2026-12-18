@@ -1,0 +1,53 @@
+name: Windows packaged audio smoke
+
+on:
+  push:
+    branches: [test/windows-packaged-m4a, main]
+  pull_request:
+    paths:
+      - ".github/workflows/windows-packaged-audio.yml"
+      - "assets/windows/**"
+      - "installer/**"
+      - "packaging/windows/**"
+      - "rephi_auto_chart/**"
+      - "release_check.ps1"
+      - "scripts/build_*"
+      - "tests/windows_audio_smoke.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packaged-audio:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build Portable and Setup
+        shell: pwsh
+        run: .\scripts\build_release.ps1
+      - name: Test Portable from an unrelated working directory
+        shell: pwsh
+        run: |
+          python tests/windows_audio_smoke.py assets/windows/ffmpeg.exe Release/Portable/RePhiEditAutoChartAssistant.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install Setup and test the installed EXE
+        shell: pwsh
+        run: |
+          $installed = Join-Path $env:RUNNER_TEMP 'RePhiEdit test install'
+          $log = Join-Path $env:RUNNER_TEMP 'rephi-setup.log'
+          $args = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS',
+                    "/DIR=`"$installed`"", "/LOG=`"$log`"")
+          $proc = Start-Process -FilePath (Resolve-Path Release/Setup.exe).Path -ArgumentList $args -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            if (Test-Path $log) { Get-Content $log -Tail 80 }
+            throw "Installer exit code: $($proc.ExitCode)"
+          }
+          python tests/windows_audio_smoke.py assets/windows/ffmpeg.exe (Join-Path $installed 'RePhiEditAutoChartAssistant.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
