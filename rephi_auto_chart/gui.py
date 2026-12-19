@@ -304,16 +304,18 @@ class AutoChartGUI(tk.Tk):
         path = filedialog.askopenfilename(filetypes=[("Audio", AUDIO_FILE_PATTERN), ("All", "*.*")])
         if path:
             audio = Path(path)
+            self.batch_files = []
             self.audio_path.set(path)
             self._apply_audio_export_default(audio)
             self._analyze_for_display(audio)
 
     def _select_batch(self) -> None:
         paths = filedialog.askopenfilenames(filetypes=[("Audio", AUDIO_FILE_PATTERN), ("All", "*.*")])
+        if not paths:
+            return
         self.batch_files = [Path(path) for path in paths]
-        if self.batch_files:
-            self.audio_path.set(f"{len(self.batch_files)} files selected")
-            self.status.set("Batch mode ready")
+        self.audio_path.set(f"{len(self.batch_files)} files selected")
+        self.status.set("Batch mode ready")
 
     def _select_output(self) -> None:
         mode = self.output_mode.get()
@@ -413,7 +415,7 @@ class AutoChartGUI(tk.Tk):
             threading.Thread(target=self._batch_worker, daemon=True).start()
             return
         audio = Path(self.audio_path.get())
-        if not audio.exists():
+        if not audio.is_file():
             messagebox.showwarning("Missing Audio", "Please select a valid audio file first.")
             return
         self.progress.start()
