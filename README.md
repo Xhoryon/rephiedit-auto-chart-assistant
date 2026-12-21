@@ -97,6 +97,13 @@ python3 -m pip install -e ".[audio]"
 python3 -m rephi_auto_chart.gui
 ```
 
+On macOS and Linux, put the native `ffmpeg` on your PATH for M4A, AAC,
+and ALAC. The bundled `ffmpeg.exe` is only used on Windows.
+
+Run `python -m unittest discover -s tests -v` to exercise the audio-to-PEZ
+workflow with synthetic audio. The compressed-format test needs FFmpeg and
+checks the archive, not import inside the editor.
+
 Build the Windows release on Windows 10 or Windows 11 with Python 3.12 and Inno Setup 6 installed:
 
 ```text
